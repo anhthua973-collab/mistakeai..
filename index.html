@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>MistakeAI Pro</title>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mathjs@11/lib/browser/math.js"></script>
+
+<style>
+body {
+  margin: 0;
+  font-family: "Segoe UI";
+  background: linear-gradient(135deg,#dbeafe,#eff6ff,#f8fafc);
+  display:flex;justify-content:center;align-items:center;height:100vh;
+}
+
+.card{
+  width:520px;
+  padding:25px;
+  border-radius:25px;
+  background:white;
+  box-shadow:0 25px 80px rgba(0,0,0,0.15);
+  text-align:center;
+}
+
+.logo{
+  font-size:24px;
+  font-weight:bold;
+  color:#2563eb;
+}
+
+textarea{
+  width:100%;
+  height:120px;
+  margin-top:10px;
+  border-radius:12px;
+  padding:10px;
+}
+
+button{
+  width:100%;
+  margin-top:10px;
+  padding:12px;
+  border-radius:15px;
+  border:none;
+  background:linear-gradient(135deg,#3b82f6,#06b6d4);
+  color:white;
+  cursor:pointer;
+}
+
+img{
+  width:100%;
+  margin-top:10px;
+  border-radius:10px;
+}
+
+.result{
+  margin-top:15px;
+  text-align:left;
+}
+
+.box{
+  padding:12px;
+  border-radius:12px;
+  margin-bottom:10px;
+  color:white;
+}
+
+.red{background:#ef4444;}
+.yellow{background:#f59e0b;color:black;}
+.green{background:linear-gradient(135deg,#16a34a,#22c55e);}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+<div class="logo">🤖 MistakeAI Pro</div>
+
+<input type="file" id="image">
+<img id="preview">
+
+<button onclick="readImage()">📸 Đọc từ ảnh</button>
+
+<textarea id="input" placeholder="Nhập từng bước, mỗi bước xuống dòng:
+(x+1)^2
+= x^2 + 2x + 1
+= x^2 + 2x + 2"></textarea>
+
+<button onclick="analyze()">Phân tích từng bước</button>
+
+<div id="result" class="result"></div>
+</div>
+
+<script>
+
+// preview
+image.onchange = e=>{
+  preview.src = URL.createObjectURL(e.target.files[0]);
+};
+
+// OCR
+function readImage(){
+  let file=image.files[0];
+  if(!file) return alert("Chọn ảnh trước");
+
+  result.innerHTML="⏳ Đang đọc ảnh...";
+  Tesseract.recognize(file,'eng').then(r=>{
+    input.value=r.data.text;
+    result.innerHTML="✅ Đã đọc → chỉnh lại nếu sai";
+  });
+}
+
+// chuẩn hóa
+function norm(s){
+  return s
+    .toLowerCase()
+    .replace(/\)\(/g,")*(")
+    .replace(/(\d)(x)/g,"$1*$2")
+    .replace(/x(\d)/g,"x*$1")
+    .replaceAll(" ","");
+}
+
+// rút gọn
+function simplify(expr){
+  try{
+    return math.simplify(expr).toString();
+  }catch{
+    return null;
+  }
+}
+
+// so sánh
+function equal(a,b){
+  try{
+    return math.simplify(`(${a})-(${b})`).toString()==="0";
+  }catch{
+    return false;
+  }
+}
+
+// hiển thị
+function render(html){
+  result.innerHTML = html;
+}
+
+// MAIN STEP AI
+function analyze(){
+
+  let raw = input.value.trim();
+
+  if(!raw){
+    render(`<div class="box red">❌ Chưa nhập bài</div>`);
+    return;
+  }
+
+  // tách bước (xuống dòng hoặc =)
+  let steps = raw
+    .split(/\n|=/)
+    .map(s=>s.trim())
+    .filter(s=>s.length>0);
+
+  if(steps.length < 2){
+    render(`<div class="box red">❌ Cần ít nhất 2 bước</div>`);
+    return;
+  }
+
+  let html = "";
+
+  for(let i=0;i<steps.length-1;i++){
+
+    let A = norm(steps[i]);
+    let B = norm(steps[i+1]);
+
+    let ok = equal(A,B);
+
+    if(ok){
+      html += `<div class="box green">✅ Bước ${i+1} đúng</div>`;
+    }else{
+
+      let correct = simplify(A);
+
+      html += `
+      <div class="box red">❌ Sai ở bước ${i+1}</div>
+      <div class="box yellow">⚠️ Bạn biến đổi sai từ:<br><b>${steps[i]}</b> → <b>${steps[i+1]}</b></div>
+      <div class="box green">✅ Bước đúng phải là:<br><b>${correct}</b></div>
+      `;
+
+      render(html);
+      return;
+    }
+  }
+
+  html += `<div class="box green">🎉 Tất cả các bước đều đúng!</div>`;
+  render(html);
+}
+
+</script>
+
+</body>
+</html>
